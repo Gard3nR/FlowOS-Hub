@@ -258,6 +258,42 @@
       text-align: right;
     }
 
+    /* Color Swatch Palette */
+    .color-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .color-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 2px solid transparent;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+      flex-shrink: 0;
+    }
+    .color-chip:hover { transform: scale(1.08); }
+    .color-chip.selected {
+      border-color: #f8fafc;
+      box-shadow: 0 0 0 2px var(--bg) inset;
+    }
+    input[type="color"].app-color-input {
+      width: 34px;
+      height: 28px;
+      padding: 2px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    input[type="color"].app-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"].app-color-input::-webkit-color-swatch { border: none; border-radius: 5px; }
+    input[type="color"].app-color-input::-moz-color-swatch { border: none; border-radius: 5px; }
+
     /* Variance Table */
     .var-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 8px; }
     .var-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--border); }
@@ -334,7 +370,7 @@
     .sheet {
       width: 100%;
       max-width: 680px;
-      max-height: 45vh;
+      max-height: 85vh;
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -414,8 +450,26 @@
     </div>
     <div class="card">
       <div class="card-header">
+        <h2 class="card-title">Variable Bills &amp; Averages</h2>
+        <span id="variableBillsBadge" class="muted"></span>
+      </div>
+      <div id="variableBillsChart"></div>
+      <div id="variableBillsAverages"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
         <h2 class="card-title">Bills &amp; Recurring</h2>
-        <button class="btn-primary btn-sm" onclick="openBillModal()">+ Add Bill</button>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <select id="billSortSelect" onchange="setBillSort(this.value)" style="width:auto; padding:5px 8px; font-size:0.76rem; border-radius:8px;">
+            <option value="due_asc">Due Date (1 → 31)</option>
+            <option value="due_desc">Due Date (31 → 1)</option>
+            <option value="cat_asc">Category (A → Z)</option>
+            <option value="cat_desc">Category (Z → A)</option>
+            <option value="amt_desc">Amount (High → Low)</option>
+            <option value="amt_asc">Amount (Low → High)</option>
+          </select>
+          <button class="btn-primary btn-sm" onclick="openBillModal()">+ Add Bill</button>
+        </div>
       </div>
       <div id="billsMasterList"></div>
     </div>
@@ -460,17 +514,17 @@
       <div class="card-header">
         <h2 class="card-title">Bill Categories</h2>
       </div>
-      <div class="row" style="grid-template-columns: 1fr 70px auto; align-items:end;">
-        <div>
+      <div style="display:flex; gap:8px; align-items:end;">
+        <div style="flex:1;">
           <label>New Bill Category</label>
           <input id="newBillCatName" placeholder="e.g. Utilities" />
         </div>
-        <div>
-          <label>Color</label>
-          <input id="newBillCatColor" type="color" value="#38bdf8" style="height:38px;padding:3px;" />
-        </div>
         <button class="btn-primary" onclick="addCategory('bill')" style="height:38px;">Add</button>
       </div>
+      <div style="display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:6px;">
+        <div class="color-palette" id="newBillColorPalette" style="margin-top:0;"></div>
+      </div>
+      <input id="newBillCatColor" type="hidden" value="#38bdf8" />
       <div id="billCategoriesList" style="margin-top:10px;"></div>
     </div>
 
@@ -488,17 +542,15 @@
           <span>Warn when an expense goes over a category limit</span>
         </label>
       </div>
-      <div class="row" style="grid-template-columns: 1fr 70px auto; align-items:end;">
-        <div>
+      <div style="display:flex; gap:8px; align-items:end;">
+        <div style="flex:1;">
           <label>New Expense Category</label>
           <input id="newExpCatName" placeholder="e.g. Coffee" />
         </div>
-        <div>
-          <label>Color</label>
-          <input id="newExpCatColor" type="color" value="#22c55e" style="height:38px;padding:3px;" />
-        </div>
         <button class="btn-primary" onclick="addCategory('expense')" style="height:38px;">Add</button>
       </div>
+      <div class="color-palette" id="newExpColorPalette"></div>
+      <input id="newExpCatColor" type="hidden" value="#22c55e" />
       <div id="expenseCategoriesList" style="margin-top:10px;"></div>
     </div>
 
@@ -719,17 +771,59 @@ function loadState() {
   return buildSampleData();
 }
 
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn("Could not save state:", e);
+  }
+}
+
 let state = loadState();
 let viewDate = new Date();
 viewDate.setDate(1);
 let activeModalType = null;
 let savedScrollY = 0;
 let cachedPeriods = [];
+let billSortMode = state.billSortMode || "due_asc";
 
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function setBillSort(mode) {
+  billSortMode = mode;
+  state.billSortMode = mode;
+  saveState();
+  renderBills();
+}
 function defaultPayee() { return "Daniel"; }
 
-/* History / Mobile Back Gesture */
+const CATEGORY_COLORS = [
+  "#38bdf8", "#0ea5e9", "#6366f1", "#8b5cf6", "#a78bfa",
+  "#e879f9", "#f472b6", "#fb7185", "#ef4444", "#fb923c",
+  "#f59e0b", "#facc15", "#22c55e", "#10b981", "#2dd4bf"
+];
+
+function renderColorPalette(containerId, inputId, selectedColor) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const cur = (selectedColor || "#38bdf8").toLowerCase();
+  const isCustom = !CATEGORY_COLORS.some(col => col.toLowerCase() === cur);
+  el.innerHTML =
+    CATEGORY_COLORS.map(col =>
+      '<button type="button" class="color-chip' + (col.toLowerCase() === cur ? ' selected' : '') +
+      '" style="background:' + col + ';" title="' + col + '" onclick="pickPaletteColor(\'' + containerId + '\', \'' + inputId + '\', \'' + col + '\')"></button>'
+    ).join("") +
+    '<label title="Pick a custom color" style="margin:0;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;height:26px;background:var(--bg);border:1px solid ' + (isCustom ? 'var(--text)' : 'var(--border)') + ';border-radius:7px;font-size:0.74rem;font-weight:600;color:var(--text);cursor:pointer;">' +
+      '<span style="width:12px;height:12px;border-radius:4px;background:' + cur + ';border:1px solid rgba(255,255,255,0.2);flex-shrink:0;"></span>' +
+      '<span>Custom</span>' +
+      '<input type="color" value="' + cur + '" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none;" oninput="pickPaletteColor(\'' + containerId + '\', \'' + inputId + '\', this.value)" />' +
+    '</label>';
+}
+
+function pickPaletteColor(containerId, inputId, color) {
+  const hidden = document.getElementById(inputId);
+  if (hidden) hidden.value = color;
+  renderColorPalette(containerId, inputId, color);
+}
+
 function pushModalHistory(type) {
   savedScrollY = window.scrollY;
   activeModalType = type;
@@ -1170,7 +1264,23 @@ function openForecastDetail(idx) {
 
 /* Render Bills */
 function renderBills() {
-  const bills = [...state.bills].sort((a, b) => a.dueDay - b.dueDay);
+  const sortEl = document.getElementById("billSortSelect");
+  if (sortEl && sortEl.value !== billSortMode) sortEl.value = billSortMode;
+
+  const bills = [...state.bills].sort((a, b) => {
+    if (billSortMode === "due_desc") return Number(b.dueDay) - Number(a.dueDay) || Number(b.amount) - Number(a.amount) || a.name.localeCompare(b.name);
+    if (billSortMode === "cat_asc") {
+      const ca = getCat(a.categoryId).name, cb = getCat(b.categoryId).name;
+      return ca.localeCompare(cb) || Number(a.dueDay) - Number(b.dueDay);
+    }
+    if (billSortMode === "cat_desc") {
+      const ca = getCat(a.categoryId).name, cb = getCat(b.categoryId).name;
+      return cb.localeCompare(ca) || Number(a.dueDay) - Number(b.dueDay);
+    }
+    if (billSortMode === "amt_desc") return Number(b.amount) - Number(a.amount) || a.name.localeCompare(b.name);
+    if (billSortMode === "amt_asc") return Number(a.amount) - Number(b.amount) || a.name.localeCompare(b.name);
+    return Number(a.dueDay) - Number(b.dueDay) || Number(b.amount) - Number(a.amount) || a.name.localeCompare(b.name);
+  });
 
   const firstHalf = bills.filter(b => Number(b.dueDay) >= 1 && Number(b.dueDay) <= 14);
   const secondHalf = bills.filter(b => Number(b.dueDay) >= 15);
@@ -1220,6 +1330,121 @@ function renderBills() {
       '<button class="btn-sm" onclick="openBillModal(\'' + b.id + '\')">Edit</button>' +
       '<button class="btn-red btn-sm" onclick="deleteBill(\'' + b.id + '\')">✕</button></div></div>';
   }).join("") || '<div class="muted">No bills yet.</div>';
+
+  renderVariableBillsCard();
+}
+
+function renderVariableBillsCard() {
+  const badgeEl = document.getElementById("variableBillsBadge");
+  const chartEl = document.getElementById("variableBillsChart");
+  const avgEl = document.getElementById("variableBillsAverages");
+  if (!chartEl || !avgEl) return;
+
+  const varBills = state.bills.filter(b => b.billKind === "variable").sort((a, b) => a.name.localeCompare(b.name));
+  if (varBills.length === 0) {
+    if (badgeEl) badgeEl.textContent = "0 bills";
+    chartEl.innerHTML = "";
+    avgEl.innerHTML = '<div class="muted">No bills marked as <strong>Variable</strong> yet. Edit any bill in the list below and switch its behavior to <strong>Variable</strong>.</div>';
+    return;
+  }
+
+  if (badgeEl) badgeEl.textContent = varBills.length + (varBills.length === 1 ? " bill" : " bills");
+
+  const now = new Date();
+  const curYear = now.getFullYear();
+
+  const getBillMonthActual = (bill, offset) => {
+    const dt = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const ym = dt.getFullYear() + "-" + pad(dt.getMonth() + 1);
+    const key = bill.id + "_" + ym;
+    const pay = state.billPayments[key];
+    return (pay && pay.paid) ? Number(pay.actualAmount != null ? pay.actualAmount : bill.amount) : 0;
+  };
+
+  const getBillFixedMonthActual = (bill, year, monthIndex) => {
+    const ym = year + "-" + pad(monthIndex + 1);
+    const key = bill.id + "_" + ym;
+    const pay = state.billPayments[key];
+    return (pay && pay.paid) ? Number(pay.actualAmount != null ? pay.actualAmount : bill.amount) : 0;
+  };
+
+  // Fixed calendar year labels (Jan - Dec) to show seasonal ebb and flow
+  const monthLabels = [];
+  for (let m = 0; m < 12; m++) {
+    const dt = new Date(curYear, m, 1);
+    monthLabels.push({ monthIndex: m, label: dt.toLocaleDateString("en-US", { month: "short" }) });
+  }
+
+  const billSeries = varBills.map((b, idx) => {
+    const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+    const values = monthLabels.map(m => ({ label: m.label, val: getBillFixedMonthActual(b, curYear, m.monthIndex) }));
+    return { bill: b, color, values };
+  });
+
+  const maxVal = Math.max(...billSeries.flatMap(s => s.values.map(v => v.val)), 10);
+  const w = 320, h = 98, padX = 18, padY = 14;
+  const stepX = (w - padX * 2) / Math.max(monthLabels.length - 1, 1);
+
+  const linesSvg = billSeries.map(s => {
+    const pts = s.values.map((v, i) => ({
+      x: padX + i * stepX,
+      y: h - padY - ((v.val / maxVal) * (h - padY * 2)),
+      label: v.label,
+      val: v.val
+    }));
+    const dPath = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+    return '<path d="' + dPath + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+      pts.map(p => '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.3" fill="' + s.color + '"><title>' + s.bill.name + ' (' + p.label + ' ' + curYear + '): ' + fmtMoney(p.val) + '</title></circle>').join("");
+  }).join("");
+
+  const xLabelsSvg = monthLabels.map((m, i) => ({ x: padX + i * stepX, label: m.label }))
+    .filter((_, i) => i % 2 === 0 || i === monthLabels.length - 1)
+    .map(p => '<text x="' + p.x.toFixed(1) + '" y="' + (h - 2) + '" text-anchor="middle" fill="#94a3b8" font-size="7.5">' + p.label + '</text>').join("");
+
+  chartEl.innerHTML =
+    '<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px 8px 4px;margin-bottom:10px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;padding:0 4px;">' +
+        '<span class="muted" style="font-size:0.72rem;">' + curYear + ' Seasonal Trend (Jan–Dec)</span>' +
+        '<span class="muted" style="font-size:0.72rem;">Peak: <strong>' + fmtMoney(maxVal) + '</strong></span>' +
+      '</div>' +
+      '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block;overflow:visible;">' +
+        linesSvg +
+        xLabelsSvg +
+      '</svg>' +
+    '</div>';
+
+  const avgFor = (bill, months) => {
+    let sum = 0;
+    for (let o = 1; o <= months; o++) sum += getBillMonthActual(bill, o);
+    return sum / months;
+  };
+
+  avgEl.innerHTML =
+    '<div style="overflow-x:auto;">' +
+      '<table class="var-table" style="margin-top:0;min-width:420px;">' +
+        '<thead><tr>' +
+          '<th>Bill</th>' +
+          '<th class="num">Prev Mo</th>' +
+          '<th class="num">3M Avg</th>' +
+          '<th class="num">6M Avg</th>' +
+          '<th class="num">9M Avg</th>' +
+          '<th class="num">12M Avg</th>' +
+        '</tr></thead>' +
+        '<tbody>' +
+          varBills.map((b, idx) => {
+            const autoColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+            return '<tr>' +
+              '<td><span class="swatch" style="background:' + autoColor + '"></span><strong>' + b.name + '</strong></td>' +
+              '<td class="num">' + fmtMoney(getBillMonthActual(b, 1)) + '</td>' +
+              '<td class="num muted">' + fmtMoney(avgFor(b, 3)) + '</td>' +
+              '<td class="num muted">' + fmtMoney(avgFor(b, 6)) + '</td>' +
+              '<td class="num muted">' + fmtMoney(avgFor(b, 9)) + '</td>' +
+              '<td class="num muted">' + fmtMoney(avgFor(b, 12)) + '</td>' +
+            '</tr>';
+          }).join("") +
+        '</tbody>' +
+      '</table>' +
+    '</div>';
 }
 
 /* Render Spending */
@@ -1241,15 +1466,17 @@ function renderSpending() {
     }
     return { label: c.name, value: val, color: c.color, limitHtml };
   });
-  document.getElementById("spendingDonut").innerHTML = renderDonutSVG(segs, "This Mo", fmtMoney(totalSpent));
+  document.getElementById("spendingDonut").innerHTML = renderDonutSVG(segs, "Spent", fmtMoney(totalSpent));
 
   const expCats = state.categories.filter(c => c.type === "expense");
-
   const getMonthSum = (catId, offset) => {
     const dt = new Date(now.getFullYear(), now.getMonth() - offset, 1);
     const ym = dt.getFullYear() + "-" + pad(dt.getMonth() + 1);
-    return state.expenses.filter(e => e.categoryId === catId && e.date.startsWith(ym)).reduce((s, e) => s + Number(e.amount), 0);
+    return state.expenses
+      .filter(e => e.categoryId === catId && e.date.startsWith(ym))
+      .reduce((s, e) => s + Number(e.amount), 0);
   };
+
   document.getElementById("categoryAveragesList").innerHTML =
     '<table class="var-table" style="margin-top:0;">' +
       '<thead><tr>' +
@@ -1305,10 +1532,12 @@ function renderSettings() {
       '<div style="display:flex;gap:6px;"><button class="btn-sm" onclick="openIncomeModal(\'' + inc.id + '\')">Edit</button><button class="btn-red btn-sm" onclick="deleteIncome(\'' + inc.id + '\')">✕</button></div></div>';
   }).join("");
 
-  const renderBillCatRow = c =>
-    '<div class="list-item"><div class="item-name"><span class="swatch" style="background:' + c.color + '"></span>' + c.name + '</div>' +
-    '<div style="display:flex;gap:6px;"><button class="btn-sm" onclick="openCatModal(\'' + c.id + '\')">Edit</button>' +
-    (c.name === "Standard Bill" ? "" : '<button class="btn-red btn-sm" onclick="deleteCategory(\'' + c.id + '\')">Delete</button>') + '</div></div>';
+  const renderBillCatRow = c => {
+    return '<div class="list-item"><div class="item-name"><span class="swatch" style="background:' + c.color + '"></span>' + c.name + '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+      '<button class="btn-sm" onclick="openCatModal(\'' + c.id + '\')">Edit</button>' +
+      (c.name === "Standard Bill" ? "" : '<button class="btn-red btn-sm" onclick="deleteCategory(\'' + c.id + '\')">Delete</button>') + '</div></div>';
+  };
 
   const renderExpCatRow = c =>
     '<div class="list-item"><div class="item-name"><span class="swatch" style="background:' + c.color + '"></span>' + c.name + '</div>' +
@@ -1319,6 +1548,8 @@ function renderSettings() {
 
   document.getElementById("billCategoriesList").innerHTML = state.categories.filter(c => c.type === "bill").map(renderBillCatRow).join("") || '<div class="muted">No bill categories yet.</div>';
   document.getElementById("expenseCategoriesList").innerHTML = state.categories.filter(c => c.type === "expense").map(renderExpCatRow).join("") || '<div class="muted">No expense categories yet.</div>';
+  renderColorPalette("newBillColorPalette", "newBillCatColor", document.getElementById("newBillCatColor").value || "#38bdf8");
+  renderColorPalette("newExpColorPalette", "newExpCatColor", document.getElementById("newExpCatColor").value || "#22c55e");
 }
 
 function toggleSameAccount(checked) { state.sameAccount = checked; saveState(); }
@@ -1329,12 +1560,9 @@ function updateCatLimit(catId, val) {
   state.categories = state.categories.map(c => c.id === catId ? { ...c, monthlyLimit: num } : c);
   saveState(); renderSpending();
 }
-
-function dropPayee(targetIdx) {
-  if (dragIdx === null || dragIdx === targetIdx) return;
-  const moved = state.payees.splice(dragIdx, 1)[0];
-  state.payees.splice(targetIdx, 0, moved);
-  dragIdx = null; saveState(); renderAll();
+function updateBillCatKind(catId, kind) {
+  state.categories = state.categories.map(c => c.id === catId ? { ...c, billKind: kind === "variable" ? "variable" : "fixed" } : c);
+  saveState(); renderBills();
 }
 function addPayee() {
   const name = document.getElementById("newPayeeName").value.trim();
@@ -1470,13 +1698,15 @@ function saveExpense(id) {
 function deleteExpense(id) { state.expenses = state.expenses.filter(e => e.id !== id); saveState(); renderAll(); }
 
 function openBillModal(id) {
-  const b = id ? state.bills.find(x => x.id === id) : { name: "", amount: "", dueDay: 1, categoryId: "cat_bill", payee: defaultPayee() };
+  const b = id ? state.bills.find(x => x.id === id) : { name: "", amount: "", dueDay: 1, categoryId: "cat_bill", payee: defaultPayee(), billKind: "fixed" };
+  const kind = b.billKind === "variable" ? "variable" : "fixed";
   showModal("bill",
     '<h3 style="margin:0 0 8px;">' + (id ? "Edit Bill" : "Add Bill") + '</h3>' +
     '<label>Bill Name</label><input id="bName" value="' + b.name + '" />' +
     '<div class="row"><div><label>Amount ($)</label><input id="bAmt" type="number" step="0.01" value="' + b.amount + '" /></div>' +
     '<div><label>Due Day (1-31)</label><input id="bDay" type="number" min="1" max="31" value="' + b.dueDay + '" /></div></div>' +
     '<div><label>Category</label><select id="bCat">' + state.categories.map(c => '<option value="' + c.id + '" ' + (c.id === b.categoryId ? "selected" : "") + '>' + c.name + '</option>').join("") + '</select></div>' +
+    '<div><label>Bill Behavior</label><select id="bKind"><option value="fixed" ' + (kind === "fixed" ? "selected" : "") + '>Fixed</option><option value="variable" ' + (kind === "variable" ? "selected" : "") + '>Variable</option></select></div>' +
     '<div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-primary" style="flex:1;" onclick="saveBill(\'' + (id || "") + '\')">Save</button><button onclick="closeModal()">Cancel</button></div>'
   );
 }
@@ -1487,6 +1717,7 @@ function saveBill(id) {
     amount: Number(document.getElementById("bAmt").value) || 0,
     dueDay: Math.min(31, Math.max(1, Number(document.getElementById("bDay").value) || 1)),
     categoryId: document.getElementById("bCat").value || "cat_bill",
+    billKind: document.getElementById("bKind").value === "variable" ? "variable" : "fixed",
     payee: defaultPayee()
   };
   if (id) state.bills = state.bills.map(x => x.id === id ? obj : x);
@@ -1542,7 +1773,8 @@ function addCategory(type) {
   const name = nameEl.value.trim();
   const color = colorEl.value || (isBill ? "#38bdf8" : "#22c55e");
   if (!name) return;
-  state.categories.push({ id: uid("cat"), name, color, type });
+  const newCat = { id: uid("cat"), name, color, type };
+  state.categories.push(newCat);
   nameEl.value = "";
   saveState(); renderAll();
 }
@@ -1550,13 +1782,17 @@ function openCatModal(id) {
   const c = state.categories.find(x => x.id === id);
   showModal("cat",
     '<h3 style="margin:0 0 8px;">Edit Category</h3><label>Name</label><input id="ecName" value="' + c.name + '" />' +
-    '<div class="row"><div><label>Color</label><input id="ecColor" type="color" value="' + c.color + '" style="height:38px;padding:3px;" /></div>' +
-    '<div><label>Type</label><select id="ecType"><option value="bill" ' + (c.type === "bill" ? "selected" : "") + '>bill</option><option value="expense" ' + (c.type === "expense" ? "selected" : "") + '>expense</option></select></div></div>' +
+    '<label>Color</label><div class="color-palette" id="ecColorPalette"></div><input id="ecColor" type="hidden" value="' + c.color + '" />' +
     '<div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-primary" style="flex:1;" onclick="saveCat(\'' + id + '\')">Save</button><button onclick="closeModal()">Cancel</button></div>'
   );
+  renderColorPalette("ecColorPalette", "ecColor", c.color);
 }
 function saveCat(id) {
-  state.categories = state.categories.map(c => c.id === id ? { ...c, name: document.getElementById("ecName").value.trim() || c.name, color: document.getElementById("ecColor").value, type: document.getElementById("ecType").value } : c);
+  state.categories = state.categories.map(c => c.id === id ? {
+    ...c,
+    name: document.getElementById("ecName").value.trim() || c.name,
+    color: document.getElementById("ecColor").value
+  } : c);
   saveState(); closeModal();
 }
 function deleteCategory(id) { state.categories = state.categories.filter(c => c.id !== id); saveState(); renderAll(); }
