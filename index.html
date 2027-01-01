@@ -450,6 +450,13 @@
     </div>
     <div class="card">
       <div class="card-header">
+        <h2 class="card-title">Bills by Category</h2>
+        <span id="billsCatTotalLabel" class="muted"></span>
+      </div>
+      <div id="billsCategoryDonut"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
         <h2 class="card-title">Variable Bills &amp; Averages</h2>
         <span id="variableBillsBadge" class="muted"></span>
       </div>
@@ -864,12 +871,13 @@ function getPaydaysInRange(startDate, endDate) {
         events.push({ date: new Date(cursor), income: inc });
         cursor.setDate(cursor.getDate() + step);
       }
-    } else if (inc.frequency === "bimonthly") {
+    } else if (inc.frequency === "bimonthly" || inc.frequency === "monthly") {
       let cur = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
       while (cur <= endDate) {
         const y = cur.getFullYear(), m = cur.getMonth();
         const lastDay = new Date(y, m + 1, 0).getDate();
-        [inc.day1, inc.day2].filter(Boolean).sort((a, b) => a - b).forEach(dayNum => {
+        const days = inc.frequency === "monthly" ? [inc.day1] : [inc.day1, inc.day2];
+        days.filter(Boolean).sort((a, b) => a - b).forEach(dayNum => {
           const clamped = Math.min(Number(dayNum), lastDay);
           let payDate = new Date(y, m, clamped);
           if (inc.weekendPrior) payDate = adjustWeekendPrior(payDate);
@@ -986,6 +994,40 @@ function switchTab(tab) {
 }
 function getCat(id) { return state.categories.find(c => c.id === id) || { name: "Standard Bill", color: "#38bdf8", type: "bill" }; }
 
+function getNextPaydayInfo() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const endScan = new Date(today);
+  endScan.setDate(endScan.getDate() + 90);
+  const upcoming = getPaydaysInRange(new Date(today.getTime() + 86400000), endScan);
+  if (!upcoming.length) return null;
+  const next = upcoming[0];
+  const diffDays = Math.round((next.date - today) / 86400000);
+  return {
+    days: diffDays,
+    date: next.date,
+    income: next.income,
+    label: diffDays === 1 ? "1 day till next Payday" : diffDays + " days till next Payday"
+  };
+}
+
+function renderPaydayPill(targetDate, fromDate) {
+  let days, dateObj;
+  if (targetDate) {
+    const base = fromDate ? new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate()) : new Date();
+    if (!fromDate) base.setHours(0, 0, 0, 0);
+    dateObj = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+    days = Math.round((dateObj - base) / 86400000);
+  } else {
+    const info = getNextPaydayInfo();
+    if (!info) return "";
+    days = info.days;
+    dateObj = info.date;
+  }
+  const label = days === 1 ? "1 day till next Payday" : days + " days till next Payday";
+  return '<span class="pill" style="background:rgba(34,197,94,0.16);color:#86efac;border:1px solid rgba(34,197,94,0.35);font-size:0.74rem;padding:4px 9px;" title="Payday: ' + fmtDateUS(dateObj) + '">⏱ ' + label + '</span>';
+}
+
 /* Expressive Weekly Greeting (7 phrases, random order, zero back-to-back repeats) */
 const WEEKLY_GREETINGS = [
   "✨ Fresh day, fresh clarity — you’ve got this!",
@@ -1092,7 +1134,7 @@ function renderHome() {
         '<div class="card forecast-card" onclick="openForecastDetail(' + activeIdx + ')" style="border-color: var(--accent);">' +
           '<div class="card-header">' +
             '<div>' +
-              '<div class="card-title" style="margin-bottom: 6px;">' + p.income.payee + ' ' + p.income.name + ' <span class="pill" style="background:var(--accent-dim);color:var(--accent);">Current Cycle</span></div>' +
+              '<div class="card-title" style="margin-bottom: 6px;">' + p.income.payee + ' ' + p.income.name + ' <span class="pill" style="background:var(--accent-dim);color:var(--accent);">Current Cycle</span> ' + renderPaydayPill() + '</div>' +
               '<div class="muted">' + label + ' • <button type="button" class="btn-sm" style="padding:2px 7px;font-size:0.74rem;display:inline-flex;align-items:center;gap:4px;' + (hasOverride ? 'border:1px solid var(--accent);color:var(--accent);background:var(--accent-dim);' : '') + '" onclick="event.stopPropagation(); openCycleIncomeModal(\'' + cycleKey + '\', ' + p.income.amount + ', \'' + p.income.payee + '\');">Income: ' + fmtMoney(actualIncome) + ' ✎</button></div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">' +
@@ -1219,6 +1261,7 @@ function renderForecast() {
     const periodExpenses = state.expenses.filter(e => { const ed = fromISO(e.date); return ed >= p.start && ed <= p.end; }).reduce((s, e) => s + Number(e.amount), 0);
     const remaining = p.income.amount - paidBills - unpaidBills - periodExpenses;
     const label = fmtDateUS(p.start) + " – " + fmtDateUS(p.end);
+    const nextPaydayDate = new Date(p.end.getFullYear(), p.end.getMonth(), p.end.getDate() + 1);
 
     const segments = [
       { label: "Bills Paid", value: paidBills, color: "#38bdf8" },
@@ -1230,7 +1273,7 @@ function renderForecast() {
     return '<div class="card forecast-card" onclick="openForecastDetail(' + idx + ')" style="' + (p.isCurrent ? "border-color: var(--accent);" : "") + '">' +
       '<div class="card-header">' +
         '<div>' +
-          '<div class="card-title">Period ' + (idx + 1) + ': ' + p.income.payee + ' ' + p.income.name + ' ' + (p.isCurrent ? '<span class="pill" style="background:var(--accent-dim);color:var(--accent);">Current</span>' : "") + '</div>' +
+          '<div class="card-title" style="margin-bottom:4px;">Period ' + (idx + 1) + ': ' + p.income.payee + ' ' + p.income.name + ' ' + (p.isCurrent ? '<span class="pill" style="background:var(--accent-dim);color:var(--accent);">Current</span>' : "") + ' ' + renderPaydayPill(nextPaydayDate, p.isCurrent ? null : p.start) + '</div>' +
           '<div class="muted">' + label + ' • Income: ' + fmtMoney(p.income.amount) + '</div>' +
         '</div>' +
         '<strong style="color:' + (remaining < 0 ? "var(--red)" : "var(--green)") + '">' + fmtMoney(remaining) + '</strong>' +
@@ -1298,6 +1341,21 @@ function renderBills() {
 
   const totalEl = document.getElementById("billsTotalLabel");
   if (totalEl) totalEl.textContent = "Total: " + fmtMoney(totalSum);
+
+  const catTotalEl = document.getElementById("billsCatTotalLabel");
+  if (catTotalEl) catTotalEl.textContent = bills.length + " bills";
+  const catDonutEl = document.getElementById("billsCategoryDonut");
+  if (catDonutEl) {
+    const byCat = {};
+    bills.forEach(b => { byCat[b.categoryId] = (byCat[b.categoryId] || 0) + Number(b.amount); });
+    const segs = Object.entries(byCat)
+      .map(([cid, val]) => {
+        const c = getCat(cid);
+        return { label: c.name, value: val, color: c.color };
+      })
+      .sort((a, b) => b.value - a.value);
+    catDonutEl.innerHTML = renderDonutSVG(segs, "Total", fmtMoney(totalSum));
+  }
 
   const splitEl = document.getElementById("billsSplitSummary");
   if (splitEl) {
@@ -1527,7 +1585,10 @@ function renderSettings() {
   document.getElementById("limitWarnToggleWrap").style.display = state.enableSpendingLimits ? "block" : "none";
 
   document.getElementById("incomeSourcesList").innerHTML = state.incomes.map(inc => {
-    const sched = inc.frequency === "weekly" ? "Weekly" : inc.frequency === "biweekly" ? "Bi-weekly" : ("Bi-monthly (" + inc.day1 + " & " + inc.day2 + (inc.weekendPrior ? ", weekend → Fri" : "") + ")");
+    const sched = inc.frequency === "weekly" ? "Weekly"
+      : inc.frequency === "biweekly" ? "Bi-weekly"
+      : inc.frequency === "monthly" ? ("Monthly (" + getOrdinal(inc.day1) + (inc.weekendPrior ? ", weekend → Fri" : "") + ")")
+      : ("Bi-monthly (" + inc.day1 + " & " + inc.day2 + (inc.weekendPrior ? ", weekend → Fri" : "") + ")");
     return '<div class="list-item"><div><div class="item-name">' + inc.payee + ' ' + inc.name + '</div><div class="muted">' + fmtMoney(inc.amount) + ' • ' + sched + '</div></div>' +
       '<div style="display:flex;gap:6px;"><button class="btn-sm" onclick="openIncomeModal(\'' + inc.id + '\')">Edit</button><button class="btn-red btn-sm" onclick="deleteIncome(\'' + inc.id + '\')">✕</button></div></div>';
   }).join("");
@@ -1646,11 +1707,74 @@ function openExpenseModal(id) {
     '<div id="fuzzyHint"></div>' +
     '<div class="row"><div><label>Amount ($)</label><input id="expAmount" type="number" step="0.01" placeholder="0.00" value="' + (existing ? Number(existing.amount).toFixed(2) : "") + '" oninput="checkLimitWarning(\'' + (existing ? existing.id : "") + '\')" /></div>' +
     '<div><label>Date</label><input id="expDate" type="date" value="' + (existing ? existing.date : toISO(new Date())) + '" onchange="checkLimitWarning(\'' + (existing ? existing.id : "") + '\')" /></div></div>' +
-    '<div><label>Category</label><select id="expCat" onchange="checkLimitWarning(\'' + (existing ? existing.id : "") + '\')">' + expCats.map(c => '<option value="' + c.id + '" ' + (existing && existing.categoryId === c.id ? "selected" : "") + '>' + c.name + '</option>').join("") + '</select></div>' +
+    '<div><label>Category</label><select id="expCat" onchange="handleExpCatChange(\'' + (existing ? existing.id : "") + '\')">' +
+      expCats.map(c => '<option value="' + c.id + '" ' + (existing && existing.categoryId === c.id ? "selected" : "") + '>' + c.name + '</option>').join("") +
+      '<option value="__new__">+ Add New Category...</option>' +
+    '</select></div>' +
+    '<div id="newExpCatInline" style="display:none;margin-top:8px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;">' +
+      '<label style="margin-top:0;">New Category Name</label>' +
+      '<input id="inlineExpCatName" placeholder="e.g. Coffee" oninput="checkInlineCatDup()" />' +
+      '<div id="inlineCatDupWarn" class="muted" style="color:var(--amber);margin-top:4px;font-size:0.75rem;display:none;"></div>' +
+      '<div class="color-palette" id="inlineExpCatPalette"></div>' +
+      '<input id="inlineExpCatColor" type="hidden" value="#22c55e" />' +
+      '<button type="button" class="btn-primary btn-sm" style="margin-top:8px;width:100%;" onclick="createInlineExpCat()">Create &amp; Select Category</button>' +
+    '</div>' +
     '<div id="limitWarnHint"></div>' +
     '<div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-primary" style="flex:1;" onclick="saveExpense(\'' + (existing ? existing.id : "") + '\')">' + (existing ? "Save Changes" : "Add Expense") + '</button><button onclick="closeModal()">Cancel</button></div>'
   );
   checkLimitWarning(existing ? existing.id : "");
+}
+function handleExpCatChange(editId) {
+  const sel = document.getElementById("expCat");
+  const wrap = document.getElementById("newExpCatInline");
+  if (!sel || !wrap) return;
+  if (sel.value === "__new__") {
+    wrap.style.display = "block";
+    renderColorPalette("inlineExpCatPalette", "inlineExpCatColor", document.getElementById("inlineExpCatColor").value || "#22c55e");
+    checkInlineCatDup();
+    const hint = document.getElementById("limitWarnHint");
+    if (hint) hint.innerHTML = "";
+  } else {
+    wrap.style.display = "none";
+    checkLimitWarning(editId);
+  }
+}
+function checkInlineCatDup() {
+  const input = document.getElementById("inlineExpCatName");
+  const warn = document.getElementById("inlineCatDupWarn");
+  if (!input || !warn) return false;
+  const val = input.value.trim().toLowerCase();
+  if (!val) { warn.style.display = "none"; return false; }
+  const dup = state.categories.find(c => c.type === "expense" && c.name.trim().toLowerCase() === val);
+  if (dup) {
+    warn.textContent = '⚠️ "' + dup.name + '" already exists as an expense category.';
+    warn.style.display = "block";
+    return true;
+  }
+  warn.style.display = "none";
+  return false;
+}
+function createInlineExpCat() {
+  const input = document.getElementById("inlineExpCatName");
+  const color = (document.getElementById("inlineExpCatColor") || {}).value || "#22c55e";
+  const name = input ? input.value.trim() : "";
+  if (!name) { showToast("Enter a category name"); return; }
+  if (checkInlineCatDup()) { showToast("That category already exists"); return; }
+  const newCat = { id: uid("cat"), name, color, type: "expense" };
+  state.categories.push(newCat);
+  saveState();
+  const sel = document.getElementById("expCat");
+  if (sel) {
+    const opt = document.createElement("option");
+    opt.value = newCat.id;
+    opt.textContent = newCat.name;
+    const addOpt = sel.querySelector('option[value="__new__"]');
+    sel.insertBefore(opt, addOpt);
+    sel.value = newCat.id;
+  }
+  document.getElementById("newExpCatInline").style.display = "none";
+  input.value = "";
+  showToast('Added "' + name + '"');
 }
 function checkLimitWarning(editId) {
   const hint = document.getElementById("limitWarnHint");
@@ -1683,6 +1807,7 @@ function saveExpense(id) {
   const amount = Number(document.getElementById("expAmount").value) || 0;
   const date = document.getElementById("expDate").value || toISO(new Date());
   const categoryId = document.getElementById("expCat").value;
+  if (categoryId === "__new__") { showToast("Create or select a category first"); return; }
   const existing = id ? state.expenses.find(e => e.id === id) : null;
   const payee = existing ? existing.payee : defaultPayee();
   if (!place || amount <= 0) { showToast("Enter a place and valid amount"); return; }
@@ -1734,11 +1859,12 @@ function openIncomeModal(id) {
     '<div><label>Source Name</label><input id="iName" value="' + inc.name + '" /></div></div>' +
     '<div class="row"><div><label>Amount per Check ($)</label><input id="iAmt" type="number" step="0.01" value="' + inc.amount + '" /></div>' +
     '<div><label>Frequency</label><select id="iFreq" onchange="toggleIncomeRuleFields()">' +
+    '<option value="monthly" ' + (inc.frequency === "monthly" ? "selected" : "") + '>Monthly</option>' +
     '<option value="bimonthly" ' + (inc.frequency === "bimonthly" ? "selected" : "") + '>Bi-monthly</option>' +
     '<option value="biweekly" ' + (inc.frequency === "biweekly" ? "selected" : "") + '>Bi-weekly</option>' +
     '<option value="weekly" ' + (inc.frequency === "weekly" ? "selected" : "") + '>Weekly</option></select></div></div>' +
-    '<div id="iBimonthlyFields"><div class="row"><div><label>First Day</label><input id="iDay1" type="number" min="1" max="31" value="' + (inc.day1 || 15) + '" /></div>' +
-    '<div><label>Second Day</label><input id="iDay2" type="number" min="1" max="31" value="' + (inc.day2 || 30) + '" /></div></div>' +
+    '<div id="iBimonthlyFields"><div class="row"><div><label id="iDay1Label">First Day</label><input id="iDay1" type="number" min="1" max="31" value="' + (inc.day1 || 15) + '" /></div>' +
+    '<div id="iDay2Wrap"><label>Second Day</label><input id="iDay2" type="number" min="1" max="31" value="' + (inc.day2 || 30) + '" /></div></div>' +
     '<label class="checkbox-row"><input id="iWeekend" type="checkbox" ' + (inc.weekendPrior ? "checked" : "") + ' /> Move to prior weekday (Fri) if on weekend</label></div>' +
     '<div id="iAnchorFields"><label>Last / Anchor Payday Date</label><input id="iAnchor" type="date" value="' + (inc.anchorDate || toISO(new Date())) + '" /></div>' +
     '<div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-primary" style="flex:1;" onclick="saveIncome(\'' + (id || "") + '\')">Save</button><button onclick="closeModal()">Cancel</button></div>'
@@ -1747,8 +1873,11 @@ function openIncomeModal(id) {
 }
 function toggleIncomeRuleFields() {
   const f = document.getElementById("iFreq").value;
-  document.getElementById("iBimonthlyFields").style.display = f === "bimonthly" ? "block" : "none";
-  document.getElementById("iAnchorFields").style.display = f === "bimonthly" ? "none" : "block";
+  const isMonthBased = f === "bimonthly" || f === "monthly";
+  document.getElementById("iBimonthlyFields").style.display = isMonthBased ? "block" : "none";
+  document.getElementById("iDay2Wrap").style.display = f === "bimonthly" ? "block" : "none";
+  document.getElementById("iDay1Label").textContent = f === "monthly" ? "Pay Day (1-31)" : "First Day";
+  document.getElementById("iAnchorFields").style.display = isMonthBased ? "none" : "block";
 }
 function saveIncome(id) {
   const obj = {
@@ -1817,6 +1946,33 @@ function resetSampleData() { state = buildSampleData(); saveState(); renderAll()
 
 function renderAll() { renderHome(); renderForecast(); renderBills(); renderSpending(); renderSettings(); }
 renderAll();
+
+/* Live Auto-Update via Network-First Service Worker (localStorage stays untouched) */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      // Check for a fresh version on GitHub every time the app opens
+      reg.update();
+      reg.addEventListener("updatefound", () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener("statechange", () => {
+          if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+            showToast("Updating FlowOS to latest version...");
+            newWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      });
+    }).catch(() => {});
+
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  });
+}
 </script>
 </body>
 </html>
