@@ -659,103 +659,65 @@ function buildSampleData() {
   const monthsAgo = (offset, day) => toISO(new Date(y, m - offset, Math.min(day, 28)));
   const curYM = y + "-" + pad(m + 1);
 
+  // Generic 12-month history for variable bills to showcase the fixed Jan-Dec seasonal chart
+  const billPayments = {
+    ["b_rent_" + curYM]: { paid: true, actualAmount: 1850, paidDate: monthsAgo(0, 1) },
+    ["b_phone_" + curYM]: { paid: true, actualAmount: 110, paidDate: monthsAgo(0, 12) }
+  };
+  const electricCurve = [195, 180, 145, 118, 105, 130, 168, 182, 140, 112, 135, 178];
+  const waterCurve = [58, 56, 60, 64, 72, 85, 92, 95, 80, 68, 62, 59];
+  for (let mi = 0; mi < 12; mi++) {
+    const ym = y + "-" + pad(mi + 1);
+    billPayments["b_elec_" + ym] = { paid: true, actualAmount: electricCurve[mi], paidDate: y + "-" + pad(mi + 1) + "-10" };
+    billPayments["b_water_" + ym] = { paid: true, actualAmount: waterCurve[mi], paidDate: y + "-" + pad(mi + 1) + "-18" };
+  }
+
   return {
     currentExtra: 0,
     cycleIncomeOverrides: {},
     sameAccount: true,
-    payees: ["Daniel", "Marissa"],
+    payees: ["Alex", "Jordan"],
     categories: [
       { id: "cat_bill", name: "Standard Bill", color: "#38bdf8", type: "bill" },
       { id: "cat_sub", name: "Subscriptions", color: "#a78bfa", type: "bill" },
       { id: "cat_cc", name: "Credit Cards", color: "#f59e0b", type: "bill" },
-      { id: "cat_affirm", name: "Affirm Loans", color: "#f472b6", type: "bill" },
-      { id: "cat_groc", name: "Groceries", color: "#22c55e", type: "expense" },
-      { id: "cat_fast", name: "Fast Food", color: "#fb923c", type: "expense" },
-      { id: "cat_rest", name: "Restaurants", color: "#e879f9", type: "expense" },
-      { id: "cat_gas", name: "Gas", color: "#facc15", type: "expense" },
-      { id: "cat_pet", name: "Pet Goods", color: "#2dd4bf", type: "expense" }
+      { id: "cat_bnpl", name: "Installments", color: "#f472b6", type: "bill" },
+      { id: "cat_groc", name: "Groceries", color: "#22c55e", type: "expense", monthlyLimit: 550 },
+      { id: "cat_fast", name: "Fast Food", color: "#fb923c", type: "expense", monthlyLimit: 120 },
+      { id: "cat_rest", name: "Dining Out", color: "#e879f9", type: "expense", monthlyLimit: 200 },
+      { id: "cat_gas", name: "Gas", color: "#facc15", type: "expense", monthlyLimit: 180 },
+      { id: "cat_pet", name: "Pets", color: "#2dd4bf", type: "expense", monthlyLimit: 100 }
     ],
     incomes: [
-      { id: "inc_1", name: "Payday", payee: "Daniel", amount: 2740, frequency: "bimonthly", day1: 15, day2: 30, anchorDate: "2026-12-15", weekendPrior: true },
-      { id: "inc_2", name: "Payday", payee: "Marissa", amount: 1850, frequency: "biweekly", day1: 1, day2: 15, anchorDate: "2026-12-25", weekendPrior: true }
+      { id: "inc_1", name: "Payday", payee: "Alex", amount: 2600, frequency: "bimonthly", day1: 15, day2: 30, anchorDate: toISO(new Date(y, m, 15)), weekendPrior: true },
+      { id: "inc_2", name: "Payday", payee: "Jordan", amount: 1750, frequency: "biweekly", day1: 1, day2: 15, anchorDate: toISO(new Date(y, m, Math.max(1, d - 5))), weekendPrior: true }
     ],
     bills: [
-      { id: "b_1", name: "Rent", amount: 1650, dueDay: 1, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_2", name: "Storage", amount: 61, dueDay: 1, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_3", name: "Hulu", amount: 39, dueDay: 1, categoryId: "cat_sub", payee: "Daniel" },
-      { id: "b_4", name: "Vivo 11.28", amount: 14, dueDay: 1, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_5", name: "Steam", amount: 14, dueDay: 1, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_6", name: "Mari Amazon", amount: 46, dueDay: 1, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_7", name: "NDR (Daniel)", amount: 125, dueDay: 2, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_8", name: "Amazon Sub", amount: 17, dueDay: 2, categoryId: "cat_sub", payee: "Daniel" },
-      { id: "b_9", name: "Amazon DVD Books", amount: 13, dueDay: 2, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_10", name: "BECU Loan", amount: 85, dueDay: 3, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_11", name: "Rymar", amount: 20, dueDay: 3, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_12", name: "Mari Blue Highway", amount: 18, dueDay: 3, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_13", name: "Fitbit/Gemini", amount: 22, dueDay: 5, categoryId: "cat_sub", payee: "Daniel" },
-      { id: "b_14", name: "Netflix", amount: 22, dueDay: 5, categoryId: "cat_sub", payee: "Daniel" },
-      { id: "b_15", name: "Shop Hates/Daily", amount: 18, dueDay: 5, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_16", name: "Target", amount: 14, dueDay: 5, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_17", name: "Mari Old Navy", amount: 21, dueDay: 5, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_18", name: "Leaf", amount: 333, dueDay: 6, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_19", name: "DOL", amount: 37, dueDay: 6, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_20", name: "Brookstone", amount: 36, dueDay: 6, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_21", name: "Gas 11.5", amount: 14, dueDay: 6, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_22", name: "Indigo #7550", amount: 50, dueDay: 8, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_23", name: "Vivo", amount: 12, dueDay: 8, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_24", name: "Chase #5759", amount: 50, dueDay: 9, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_25", name: "Crunchy Roll", amount: 20, dueDay: 10, categoryId: "cat_sub", payee: "Daniel" },
-      { id: "b_26", name: "Costco 11.9", amount: 10, dueDay: 10, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_27", name: "PSE Utilities", amount: 275, dueDay: 11, categoryId: "cat_bill", payee: "Marissa" },
-      { id: "b_28", name: "XFINITY", amount: 127, dueDay: 11, categoryId: "cat_bill", payee: "Marissa" },
-      { id: "b_29", name: "Capital One #8821", amount: 50, dueDay: 11, categoryId: "cat_cc", payee: "Marissa" },
-      { id: "b_30", name: "Jiffylube", amount: 14, dueDay: 11, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_31", name: "AT&T", amount: 220, dueDay: 12, categoryId: "cat_bill", payee: "Marissa" },
-      { id: "b_32", name: "Spotify", amount: 25, dueDay: 12, categoryId: "cat_sub", payee: "Marissa" },
-      { id: "b_33", name: "Shop Endless Hallway", amount: 10, dueDay: 12, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_34", name: "Amazon Affirm", amount: 12, dueDay: 12, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_35", name: "Amazon 13th (1)", amount: 45, dueDay: 13, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_36", name: "Amazon 13th (2)", amount: 15, dueDay: 13, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_37", name: "Gas 13th", amount: 10, dueDay: 13, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_38", name: "Milestone #3708", amount: 50, dueDay: 14, categoryId: "cat_cc", payee: "Marissa" },
-      { id: "b_39", name: "NDR (Mari)", amount: 442, dueDay: 15, categoryId: "cat_bill", payee: "Marissa" },
-      { id: "b_40", name: "Tiguan", amount: 570, dueDay: 15, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_41", name: "Capital One #6705", amount: 50, dueDay: 15, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_42", name: "Gas 15th", amount: 12, dueDay: 15, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_43", name: "NDR (Daniel) 16th", amount: 125, dueDay: 16, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_44", name: "Firstmark Loan", amount: 50, dueDay: 16, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_45", name: "Verizon Shawn Phone", amount: 60, dueDay: 16, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_46", name: "Indigo #6233", amount: 75, dueDay: 17, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_47", name: "Rent (18th)", amount: 721, dueDay: 18, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_48", name: "Safeway Groceries", amount: 32, dueDay: 18, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_49", name: "Credit One #2256", amount: 50, dueDay: 19, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_50", name: "Steam 2", amount: 15, dueDay: 21, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_51", name: "Costco", amount: 12, dueDay: 21, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_52", name: "Mari Temu", amount: 13, dueDay: 21, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_53", name: "Mission Lane #5300", amount: 50, dueDay: 22, categoryId: "cat_cc", payee: "Daniel" },
-      { id: "b_54", name: "Amazon 22nd", amount: 11, dueDay: 22, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_55", name: "Public Storage", amount: 37, dueDay: 24, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_56", name: "DBrand", amount: 12.53, dueDay: 25, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_57", name: "Statefarm", amount: 402, dueDay: 26, categoryId: "cat_bill", payee: "Daniel" },
-      { id: "b_58", name: "FCT", amount: 14, dueDay: 26, categoryId: "cat_affirm", payee: "Daniel" },
-      { id: "b_59", name: "Target #5213", amount: 50, dueDay: 28, categoryId: "cat_cc", payee: "Marissa" },
-      { id: "b_60", name: "AT&T Affirm", amount: 30, dueDay: 28, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_61", name: "Mari Amazon 2", amount: 11, dueDay: 28, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_62", name: "Mari Amazon 3", amount: 19, dueDay: 28, categoryId: "cat_affirm", payee: "Marissa" },
-      { id: "b_63", name: "Mari Temu 3", amount: 12, dueDay: 29, categoryId: "cat_affirm", payee: "Marissa" }
+      { id: "b_rent", name: "Rent / Mortgage", amount: 1850, dueDay: 1, categoryId: "cat_bill", billKind: "fixed", payee: "Alex" },
+      { id: "b_stream", name: "Streaming Bundle", amount: 34, dueDay: 2, categoryId: "cat_sub", billKind: "fixed", payee: "Alex" },
+      { id: "b_gym", name: "Gym Membership", amount: 45, dueDay: 5, categoryId: "cat_sub", billKind: "fixed", payee: "Jordan" },
+      { id: "b_car", name: "Auto Loan", amount: 420, dueDay: 8, categoryId: "cat_bill", billKind: "fixed", payee: "Alex" },
+      { id: "b_elec", name: "Electric Utility", amount: 145, dueDay: 10, categoryId: "cat_bill", billKind: "variable", payee: "Jordan" },
+      { id: "b_phone", name: "Cell Phone Plan", amount: 110, dueDay: 12, categoryId: "cat_bill", billKind: "fixed", payee: "Alex" },
+      { id: "b_net", name: "Fiber Internet", amount: 75, dueDay: 14, categoryId: "cat_bill", billKind: "fixed", payee: "Jordan" },
+      { id: "b_cc1", name: "Everyday Visa", amount: 125, dueDay: 16, categoryId: "cat_cc", billKind: "fixed", payee: "Alex" },
+      { id: "b_water", name: "Water & Sewer", amount: 70, dueDay: 18, categoryId: "cat_bill", billKind: "variable", payee: "Jordan" },
+      { id: "b_music", name: "Music Family Plan", amount: 19, dueDay: 20, categoryId: "cat_sub", billKind: "fixed", payee: "Jordan" },
+      { id: "b_ins", name: "Auto Insurance", amount: 165, dueDay: 22, categoryId: "cat_bill", billKind: "fixed", payee: "Alex" },
+      { id: "b_bnpl1", name: "Laptop Plan (3/12)", amount: 65, dueDay: 24, categoryId: "cat_bnpl", billKind: "fixed", payee: "Alex" },
+      { id: "b_cc2", name: "Rewards Mastercard", amount: 85, dueDay: 27, categoryId: "cat_cc", billKind: "fixed", payee: "Jordan" }
     ],
-    billPayments: {
-      ["b_1_" + curYM]: { paid: true, actualAmount: 1650, paidDate: monthsAgo(0, 1) },
-      ["b_27_" + curYM]: { paid: true, actualAmount: 261.50, paidDate: monthsAgo(0, 11) },
-      ["b_40_" + curYM]: { paid: true, actualAmount: 570, paidDate: monthsAgo(0, 15) }
-    },
+    billPayments,
     expenses: [
-      { id: "e1", date: toISO(today), place: "Safeway", amount: 112.40, categoryId: "cat_groc", payee: "Daniel" },
-      { id: "e2", date: monthsAgo(0, Math.max(1, d - 2)), place: "Shell Gas", amount: 54.10, categoryId: "cat_gas", payee: "Daniel" },
-      { id: "e3", date: monthsAgo(1, 5), place: "Safeway", amount: 280.00, categoryId: "cat_groc", payee: "Daniel" },
-      { id: "e4", date: monthsAgo(1, 14), place: "Safeway", amount: 137.00, categoryId: "cat_groc", payee: "Marissa" },
-      { id: "e5", date: monthsAgo(1, 21), place: "PetSmart", amount: 64.00, categoryId: "cat_pet", payee: "Marissa" },
-      { id: "e6", date: monthsAgo(2, 10), place: "Safeway", amount: 495.00, categoryId: "cat_groc", payee: "Daniel" }
+      { id: "e1", date: toISO(today), place: "Corner Market", amount: 94.50, categoryId: "cat_groc", payee: "Alex" },
+      { id: "e2", date: monthsAgo(0, Math.max(1, d - 2)), place: "City Fuel", amount: 48.20, categoryId: "cat_gas", payee: "Jordan" },
+      { id: "e3", date: monthsAgo(0, Math.max(1, d - 4)), place: "Taco Spot", amount: 26.80, categoryId: "cat_fast", payee: "Alex" },
+      { id: "e4", date: monthsAgo(1, 6), place: "Corner Market", amount: 265.00, categoryId: "cat_groc", payee: "Alex" },
+      { id: "e5", date: monthsAgo(1, 15), place: "Bistro Downtown", amount: 82.40, categoryId: "cat_rest", payee: "Jordan" },
+      { id: "e6", date: monthsAgo(1, 20), place: "Pet Supply Co", amount: 54.00, categoryId: "cat_pet", payee: "Jordan" },
+      { id: "e7", date: monthsAgo(2, 9), place: "Corner Market", amount: 310.00, categoryId: "cat_groc", payee: "Alex" },
+      { id: "e8", date: monthsAgo(2, 18), place: "City Fuel", amount: 56.10, categoryId: "cat_gas", payee: "Alex" },
+      { id: "e9", date: monthsAgo(3, 12), place: "Corner Market", amount: 288.00, categoryId: "cat_groc", payee: "Jordan" }
     ]
   };
 }
