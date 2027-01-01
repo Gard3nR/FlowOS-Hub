@@ -1857,6 +1857,12 @@ function saveIncome(id) {
   else state.incomes.push(obj);
   saveState(); closeModal();
 }
+function deleteIncome(id) {
+  state.incomes = state.incomes.filter(i => i.id !== id);
+  saveState();
+  renderAll();
+  showToast("Income source removed");
+}
 function addCategory(type) {
   const isBill = type === "bill";
   const nameEl = document.getElementById(isBill ? "newBillCatName" : "newExpCatName");
