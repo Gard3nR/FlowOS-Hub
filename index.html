@@ -1787,12 +1787,13 @@ function deleteExpense(id) { state.expenses = state.expenses.filter(e => e.id !=
 function openBillModal(id) {
   const b = id ? state.bills.find(x => x.id === id) : { name: "", amount: "", dueDay: 1, categoryId: "cat_bill", payee: defaultPayee(), billKind: "fixed" };
   const kind = b.billKind === "variable" ? "variable" : "fixed";
+  const billCats = state.categories.filter(c => c.type === "bill");
   showModal("bill",
     '<h3 style="margin:0 0 8px;">' + (id ? "Edit Bill" : "Add Bill") + '</h3>' +
     '<label>Bill Name</label><input id="bName" value="' + b.name + '" />' +
     '<div class="row"><div><label>Amount ($)</label><input id="bAmt" type="number" step="0.01" value="' + b.amount + '" /></div>' +
     '<div><label>Due Day (1-31)</label><input id="bDay" type="number" min="1" max="31" value="' + b.dueDay + '" /></div></div>' +
-    '<div><label>Category</label><select id="bCat">' + state.categories.map(c => '<option value="' + c.id + '" ' + (c.id === b.categoryId ? "selected" : "") + '>' + c.name + '</option>').join("") + '</select></div>' +
+    '<div><label>Category</label><select id="bCat">' + billCats.map(c => '<option value="' + c.id + '" ' + (c.id === b.categoryId ? "selected" : "") + '>' + c.name + '</option>').join("") + '</select></div>' +
     '<div><label>Bill Behavior</label><select id="bKind"><option value="fixed" ' + (kind === "fixed" ? "selected" : "") + '>Fixed</option><option value="variable" ' + (kind === "variable" ? "selected" : "") + '>Variable</option></select></div>' +
     '<div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-primary" style="flex:1;" onclick="saveBill(\'' + (id || "") + '\')">Save</button><button onclick="closeModal()">Cancel</button></div>'
   );
